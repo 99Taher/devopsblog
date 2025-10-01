@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Blog DevOps</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            max-width: 1000px; 
+            margin: 0 auto; 
+            padding: 20px; 
+            background-color: #f5f5f5;
+        }
+        .header { 
+            background: linear-gradient(135deg, #007bff, #6610f2); 
+            color: white; 
+            padding: 30px; 
+            border-radius: 10px; 
+            text-align: center; 
+            margin-bottom: 30px;
+        }
+        .article-form { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 10px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); 
+            margin-bottom: 30px;
+        }
+        .article { 
+            background: white; 
+            border-left: 5px solid #007bff; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px; 
+            box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+        }
+        input, textarea { 
+            width: 100%; 
+            padding: 12px; 
+            margin: 8px 0; 
+            border: 1px solid #ddd; 
+            border-radius: 5px; 
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        button { 
+            background: #007bff; 
+            color: white; 
+            padding: 12px 25px; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-size: 16px; 
+            margin-top: 10px;
+        }
+        button:hover { background: #0056b3; }
+        .articles-container { margin-top: 30px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚀 Blog DevOps - Projet Complet</h1>
+        <p>Application conteneurisée avec Docker</p>
+    </div>
+    
+    <!-- Formulaire création article -->
+    <div class="article-form" id="article-form" style="display:none;">
+        <h3>✍️ Créer un nouvel article</h3>
+        <input type="text" id="title" placeholder="Titre de l'article">
+        <textarea id="content" placeholder="Contenu de l'article" rows="4"></textarea>
+        <button onclick="createArticle()">📤 Publier l'article</button>
+    </div>
+
+    <!-- Liste des articles -->
+    <div class="articles-container">
+        <h3>📚 Articles récents</h3>
+        <div id="articles"></div>
+    </div>
+
+    <!-- Authentification -->
+    <div id="auth-section">
+        <h3>🔐 Connexion</h3>
+        <input type="email" id="login-email" placeholder="Email">
+        <input type="password" id="login-password" placeholder="Mot de passe">
+        <button onclick="login()">Se connecter</button>
+        <button onclick="showRegister()">Créer un compte</button>
+    </div>
+
+    <!-- Infos utilisateur -->
+    <div id="user-info" style="display: none;">
+        <span>👤 Connecté en tant que <strong id="username"></strong></span>
+        <button onclick="logout()">Déconnexion</button>
+    </div>
+
+<script>
+let currentUser = null;
+let token = localStorage.getItem('token');
+
+// Charger les articles au démarrage
+document.addEventListener('DOMContentLoaded', () => {
+    loadArticles();
+    if (token) {
+        // Récupérer l'utilisateur depuis le token (optionnel selon backend)
+        currentUser = { username: localStorage.getItem('username') || "Utilisateur" };
+    }
+    updateUI();
+});
+
+// Charger les articles
+async function loadArticles() {
+    try {
+        const response = await fetch('http://localhost:3000/api/articles');
+        const articles = await response.json();
+        
+        const articlesDiv = document.getElementById('articles');
+        articlesDiv.innerHTML = '';
+        
+        if (articles.length === 0) {
+            articlesDiv.innerHTML = '<p>Aucun article pour le moment. Soyez le premier à poster!</p>';
+            return;
+        }
+        
+        articles.forEach(article => {
+            articlesDiv.innerHTML += `
+                <div class="article">
+                    <h4>${article.title}</h4>
+                    <p>${article.content}</p>
+                    <small><strong>ID:</strong> ${article.id} | 
+                           <strong>Créé le:</strong> ${article.createdAt ? new Date(article.createdAt).toLocaleDateString() : new Date().toLocaleDateString()}
+                    </small>
+                </div>
+            `;
+        });
+    } catch (error) {
+        console.error('Erreur:', error);
+        document.getElementById('articles').innerHTML = 
+            '<p style="color: red;">❌ Impossible de charger les articles. Vérifiez que le backend est démarré.</p>';
+    }
+}
+
+// Créer un article
+async function createArticle() {
+    const title = document.getElementById('title').value;
+    const content = document.getElementById('content').value;
+    
+    if (!title || !content) {
+        alert('Veuillez remplir le titre et le contenu');
+        return;
+    }
+    
+    try {
+        await fetch('http://localhost:3000/api/articles', {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify({ title, content })
+        });
+        
+        // Vider le formulaire
+        document.getElementById('title').value = '';
+        document.getElementById('content').value = '';
+        
+        // Recharger les articles
+        loadArticles();
+        
+    } catch (error) {
+        alert('Erreur lors de la création de l\'article: ' + error.message);
+    }
+}
+
+// Connexion utilisateur
+async function login() {
+    const email = document.getElementById('login-email').value;
+    const password = document.getElementById('login-password').value;
+    
+    try {
+        const response = await fetch('http://localhost:3000/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        
+        const data = await response.json();
+        if (response.ok) {
+            token = data.token;
+            currentUser = data.user;
+            localStorage.setItem('token', token);
+            localStorage.setItem('username', currentUser.username);
+            updateUI();
+        } else {
+            alert('Erreur: ' + data.error);
+        }
+    } catch (error) {
+        alert('Erreur de connexion');
+    }
+}
+
+// Déconnexion
+function logout() {
+    currentUser = null;
+    token = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    updateUI();
+}
+
+// Affichage UI
+function updateUI() {
+    if (currentUser) {
+        document.getElementById('auth-section').style.display = 'none';
+        document.getElementById('user-info').style.display = 'block';
+        document.getElementById('username').textContent = currentUser.username;
+        document.getElementById('article-form').style.display = 'block';
+    } else {
+        document.getElementById('auth-section').style.display = 'block';
+        document.getElementById('user-info').style.display = 'none';
+        document.getElementById('article-form').style.display = 'none';
+    }
+}
+
+// Placeholder pour inscription
+function showRegister() {
+    const username = prompt("Choisis un nom d'utilisateur :");
+    const email = prompt("Ton email :");
+    const password = prompt("Ton mot de passe :");
+
+    if (!username || !email || !password) {
+        alert("Tous les champs sont obligatoires !");
+        return;
+    }
+
+    fetch('http://localhost:3000/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, email, password })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.error) {
+            alert("❌ " + data.error);
+        } else {
+            alert("✅ Compte créé, vous pouvez vous connecter !");
+        }
+    })
+    .catch(err => alert("Erreur inscription : " + err.message));
+}
+
+</script>
+</body>
+</html>
